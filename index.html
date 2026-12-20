@@ -39,6 +39,9 @@
   button:active { transform:scale(.97); }
   #toggle { flex:1; font-size:16px; }
   #toggle.on { background:var(--accent); color:#08110a; border-color:transparent; }
+  #shot { width:56px; height:56px; border-radius:50%; font-size:22px; padding:0; line-height:1; flex:none; }
+  #flash { position:absolute; inset:0; background:#fff; opacity:0; pointer-events:none; transition:opacity .18s ease; z-index:3; }
+  #flash.go { opacity:.65; transition:none; }
   #torch.on, .seg button.on { background:#22303d; border-color:var(--accent); color:var(--accent); }
   #torch { width:52px; }
   .seg { display:flex; border:1px solid var(--line); border-radius:14px; overflow:hidden; background:var(--panel); }
@@ -68,6 +71,7 @@
 <div id="app">
   <video id="video" playsinline autoplay muted></video>
   <div id="shade"></div>
+  <div id="flash"></div>
 
   <div id="top">
     <div class="brand">FindValue</div>
@@ -86,8 +90,9 @@
       <div id="note"></div>
       <div id="conf"><i></i></div>
     </div>
-    <div id="hint">Сканирование автоматически каждые <span id="ivLabel">2.5</span> с · двойной тап по шапке — история</div>
+    <div id="hint">📷 — один кадр · авто каждые <span id="ivLabel">2.5</span> с · двойной тап по шапке — история</div>
     <div id="controls">
+      <button id="shot" title="Сфотографировать и оценить">📷</button>
       <button id="toggle">▶ Сканировать</button>
       <button id="torch" title="Фонарик">☀</button>
       <div class="seg" id="interval">
@@ -130,6 +135,7 @@
   const el = { item: $('item'), price: $('price'), meta: $('meta'), note: $('note'), conf: $('conf').firstElementChild };
   const err = $('err'), dot = $('dot'), statusText = $('statusText'), toggle = $('toggle');
   const torchBtn = $('torch'), ivLabel = $('ivLabel'), history = $('history');
+  const shotBtn = $('shot'), flashEl = $('flash');
 
   const API_URL = 'https://api.deepseek.com/chat/completions';
   const PROMPT = 'Ты — оценщик находок для барахолок и Авито (Россия). По фотографии определи предмет '
@@ -336,6 +342,18 @@
   }
 
   toggle.addEventListener('click', () => setScanning(!scanning));
+
+  async function capturePhoto() {
+    if (!store.key) { showErr('Сначала введи API-ключ (⚙)'); return; }
+    if (!stream) { if (!(await startCamera())) return; }
+    if (scanning) setScanning(false);            // режим «фото»: один кадр по кнопке, автосканирование выключено
+    while (busy) await new Promise((r) => setTimeout(r, 50));  // дождаться, если ещё идёт предыдущий запрос
+    flashEl.classList.add('go');
+    setTimeout(() => flashEl.classList.remove('go'), 40);
+    await scanOnce();
+  }
+
+  shotBtn.addEventListener('click', capturePhoto);
 
   $('enable').addEventListener('click', async () => {
     const inp = $('introKey');
